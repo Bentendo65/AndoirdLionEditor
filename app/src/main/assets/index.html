@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:light dark}body{font:16px sans-serif;margin:12px}label{display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:8px}input,select,button{font:inherit;padding:6px}label>input,label>select{width:60%}</style>
+<h3>Lion Editor</h3>
+<input type="file" id="open"> <button id="save" disabled>Save copy</button>
+<p id="msg">Open a decrypted lioneditor.bin file.</p><div id="top"></div><div id="ed"></div>
+<script src="data.js"></script><script src="save.js"></script><script>
+let d,cur=0;const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
+function field(box,label,el){const l=document.createElement('label');l.append(label,el);box.append(l)}
+function num(box,label,val,max,set){const e=document.createElement('input');e.type='number';e.value=val;e.onchange=()=>{const v=Math.max(0,Math.min(max,Math.trunc(+e.value||0)));e.value=v;set(v)};field(box,label,e)}
+function pick(box,label,val,list,set){const e=document.createElement('select');if(!list.some(x=>x[0]===val))list=[[val,'Unknown #'+val],...list];for(const[v,t]of list)e.add(new Option(t,v));e.value=val;e.onchange=()=>set(+e.value);field(box,label,e)}
+function draw(){const t=$('top'),b=$('ed');t.textContent=b.textContent='';
+ const funds=new DataView(d.buffer);num(t,'War funds',funds.getUint32(9268,true),99999999,v=>funds.setUint32(9268,v,true));
+ const who=[];for(let i=0;i<28;i++){const o=CHARS+i*256;if(d[o+1]!==255)who.push([i,(i+1)+'. '+getName(d,o)])}
+ if(!who.length)return say('No characters found.');if(!who.some(x=>x[0]===cur))cur=who[0][0];
+ pick(t,'Character',cur,who,v=>{cur=v;draw()});const o=CHARS+cur*256;
+ const n=document.createElement('input');n.maxLength=14;n.value=getName(d,o);n.onchange=()=>{if(setName(d,o,n.value))draw();else{say('That name has unsupported characters.');n.value=getName(d,o)}};field(b,'Name',n);
+ pick(b,'Job',d[o+2],Object.entries(DATA.jobs).filter(x=>+x[0]).map(([k,v])=>[+k,v+' ('+(+k).toString(16)+')']),v=>d[o+2]=v);
+ for(const[l,i,m]of[['Level',29,99],['Experience',28,99],['Bravery',30,100],['Faith',31,100]])num(b,l,d[o+i],m,v=>d[o+i]=v);
+ ['Head','Body','Accessory','Right hand','Right shield','Left hand','Left shield'].forEach((l,s)=>{const at=o+14+s*2;
+  const want=s<3?l:'';const list=Object.entries(DATA.items).filter(([k,v])=>v[1]==='None'||(s<3?v[1]===want:(s%2===0)===(v[2]==='Shield')&&!['Head','Body','Accessory'].includes(v[1]))).map(([k,v])=>[+k,v[0]]);
+  pick(b,l,get16(d,at),list,v=>set16(d,at,v))})}
+$('open').onchange=async e=>{const f=e.target.files[0];if(!f)return;const x=new Uint8Array(await f.arrayBuffer());
+ if(!valid(x))return say('Not a decrypted War of the Lions PSP save (expected 10812 bytes).');d=x;cur=0;$('save').disabled=false;say('Loaded. Keep your original as a backup.');draw()};
+$('save').onclick=()=>{checksum(d);Android.save(btoa(String.fromCharCode(...d)))};
+</script>
